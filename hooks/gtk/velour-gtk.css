@@ -1,0 +1,23 @@
+/* velour unified GTK3/GTK4 transition & scrollbar timing profile */
+/* Uses an exponential-out curve (cubic-bezier(0.22, 1, 0.36, 1)) matching 144Hz scroll decay. */
+
+scrollbar slider {
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-width 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button,
+row,
+modelbutton,
+tab {
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+popover,
+menu {
+    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}

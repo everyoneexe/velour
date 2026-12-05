@@ -1,0 +1,14 @@
+[Unit]
+Description=velour zero-copy Wayland protocol proxy and scroll pacing engine
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+Environment=WAYLAND_DISPLAY=wayland-1
+ExecStart=%h/.local/bin/velour proxy
+Restart=on-failure
+RestartSec=1s
+
+[Install]
+WantedBy=graphical-session.target

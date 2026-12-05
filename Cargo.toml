@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/velour-common",
+    "crates/velour-qos",
+    "crates/velour-proxy",
+    "crates/velour",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
+authors = ["velour contributors"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+rustix = { version = "1.0", features = ["net", "process", "time"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+velour-common = { path = "crates/velour-common" }
+velour-proxy = { path = "crates/velour-proxy" }
+velour-qos = { path = "crates/velour-qos" }

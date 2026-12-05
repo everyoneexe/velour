@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Universal velour application launcher wrapper.
+# Usage: velour-run <command> [args...]
+
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+    echo "Usage: velour-run <command> [args...]" >&2
+    exit 2
+fi
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+VELOUR_SOCK="${VELOUR_SOCKET:-velour-0}"
+
+# Route through velour proxy only if the socket exists AND is actively responding.
+if [ -S "${RUNTIME_DIR}/${VELOUR_SOCK}" ]; then
+    if command -v velour >/dev/null 2>&1; then
+        if velour ping >/dev/null 2>&1; then
+            export WAYLAND_DISPLAY="${VELOUR_SOCK}"
+        fi
+    else
+        export WAYLAND_DISPLAY="${VELOUR_SOCK}"
+    fi
+fi
+
+# Qt5 / Qt6 Wayland native
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+export QT_ENABLE_HIGHDPI_SCALING="${QT_ENABLE_HIGHDPI_SCALING:-1}"
+export QT_AUTO_SCREEN_SCALE_FACTOR="${QT_AUTO_SCREEN_SCALE_FACTOR:-1}"
+
+# Electron / Chromium Wayland native
+export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
+
+exec "$@"

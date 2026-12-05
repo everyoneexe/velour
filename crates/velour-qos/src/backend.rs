@@ -37,12 +37,8 @@ pub fn select_backend(override_kind: Option<CompositorKind>) -> Result<Box<dyn F
     let kind = override_kind.unwrap_or_else(CompositorKind::detect);
     match kind {
         CompositorKind::Niri => Ok(Box::new(crate::niri::NiriBackend)),
-        CompositorKind::Hyprland => {
-            bail!("detected Hyprland, but HyprlandFocusBackend is not yet implemented")
-        }
-        CompositorKind::Sway => {
-            bail!("detected Sway, but SwayFocusBackend is not yet implemented")
-        }
+        CompositorKind::Hyprland => Ok(Box::new(crate::hyprland::HyprlandBackend)),
+        CompositorKind::Sway => Ok(Box::new(crate::sway::SwayBackend)),
         CompositorKind::Unknown => {
             // Fallback probe for niri in case NIRI_SOCKET wasn't inherited
             if std::process::Command::new("niri")

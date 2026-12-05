@@ -2,7 +2,7 @@
 
 **velour** is a customizable Wayland smoothness, scroll physics, and focus-aware thread QoS engine for Linux compositors.
 
-> **Compatibility Note:** `velour` has currently **only been tested on `niri`**. Display refresh-rate probing for Hyprland (`hyprctl`) and Sway (`swaymsg`) is included in `velour-common`, while their `FocusBackend` implementations for `velour qos` are planned.
+> **Tested on `niri` only:** `velour` has currently **only been tested on `niri`**. `Hyprland` (`socket2.sock` + `hyprctl`) and `Sway` (`swaymsg -t subscribe`) backends are implemented for both display refresh-rate probing and `velour qos` focus tracking, **but remain untested on live hardware** — contributions and test reports are welcome!
 
 ---
 
@@ -182,7 +182,7 @@ velour daemon                              # Run both proxy and qos in foregroun
 ## Scope & Limitations
 
 - **Proxy restart disconnects proxied apps:** Wayland clients cannot reconnect to a restarted display socket. Stopping or restarting `velour proxy` (e.g. `systemctl --user restart velour-proxy.service`, `Restart=on-failure`, or running `uninstall.sh`) will terminate any apps currently running on `velour-0`.
-- **Compositor support:** Currently **only tested on `niri`**. `velour qos` only implements `NiriBackend` (`Hyprland` and `Sway` `FocusBackend`s are not implemented yet).
+- **Compositor support (tested on `niri` only):** `velour` has only been tested on `niri`. `Hyprland` and `Sway` `FocusBackend` + display-probing implementations are included in the codebase, **but are untested**.
 - **Opt-in per app (`WAYLAND_DISPLAY=velour-0`):** `velour proxy` only intercepts applications launched with `velour-run` (or `WAYLAND_DISPLAY=velour-0`). Apps launched directly on `wayland-1` still receive `velour qos` thread prioritization, but not scroll pacing.
 - **Flatpak support:** `velour hooks install` automatically grants `--filesystem=xdg-run/velour-0` to user Flatpaks when `flatpak` is installed (`velour hooks uninstall` removes it). Snap sandboxes remain unsupported.
 - **Touchpad pass-through:** `wl_pointer` touchpad events (`axis_source == finger`) are passed through untouched to preserve native 1:1 tracking.

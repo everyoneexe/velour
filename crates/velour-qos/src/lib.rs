@@ -1,6 +1,8 @@
 mod backend;
+mod hyprland;
 mod niri;
 mod proc_qos;
+mod sway;
 
 use anyhow::Result;
 use backend::{select_backend, FocusTarget};

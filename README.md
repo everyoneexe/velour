@@ -2,7 +2,11 @@
 
 **velour** is a customizable Wayland smoothness, scroll physics, and focus-aware thread QoS engine for Linux compositors.
 
-> **Tested on `niri` only:** `velour` has currently **only been tested on `niri`**. `Hyprland` (`socket2.sock` + `hyprctl`) and `Sway` (`swaymsg -t subscribe`) backends are implemented for both display refresh-rate probing and `velour qos` focus tracking, **but remain untested on live hardware** — contributions and test reports are welcome!
+> **Tested on `niri` only:** `velour` has currently **only been tested on `niri`**.
+> - **`Hyprland` & `Sway` (untested):** Both `velour proxy` (display Hz auto-detection) and `velour qos` focus backends are implemented, **but untested on live hardware**.
+> - **KDE Plasma & GNOME (untested):** `velour proxy` (with `kscreen-doctor -j` / `org.gnome.Mutter.DisplayConfig` refresh-rate auto-detection and `wayland-0`/`wayland-1` upstream socket discovery) should work on any Wayland compositor; `velour qos` focus tracking is not yet implemented for KWin/Mutter and will idle cleanly without error.
+>
+> Test reports and contributions are welcome!
 
 ---
 
@@ -45,7 +49,7 @@ All three curves (`exponential`, `spring`, `linear`) use analytical or clamped s
                     -- 0-delay keyboard / motion / click pass-through
                     -- auto-detected Hz wheel interpolation (exponential / spring / linear)
                     -- automatic app_id bypass & per-app overrides
-             |  WAYLAND_DISPLAY=wayland-1
+             |  WAYLAND_DISPLAY=wayland-0 / wayland-1
              v
   [ Wayland Compositor (tested: niri) ]
              ^

@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use anyhow::Result;
 use velour_common::CompositorKind;
 use std::future::Future;
 use std::pin::Pin;
@@ -33,12 +33,15 @@ pub trait FocusBackend: Send + Sync {
 }
 
 /// Auto-detects or selects the requested compositor backend.
-pub fn select_backend(override_kind: Option<CompositorKind>) -> Result<Box<dyn FocusBackend>> {
+pub fn select_backend(
+    override_kind: Option<CompositorKind>,
+) -> Result<Option<Box<dyn FocusBackend>>> {
     let kind = override_kind.unwrap_or_else(CompositorKind::detect);
     match kind {
-        CompositorKind::Niri => Ok(Box::new(crate::niri::NiriBackend)),
-        CompositorKind::Hyprland => Ok(Box::new(crate::hyprland::HyprlandBackend)),
-        CompositorKind::Sway => Ok(Box::new(crate::sway::SwayBackend)),
+        CompositorKind::Niri => Ok(Some(Box::new(crate::niri::NiriBackend))),
+        CompositorKind::Hyprland => Ok(Some(Box::new(crate::hyprland::HyprlandBackend))),
+        CompositorKind::Sway => Ok(Some(Box::new(crate::sway::SwayBackend))),
+        CompositorKind::Kde | CompositorKind::Gnome => Ok(None),
         CompositorKind::Unknown => {
             // Fallback probe for niri in case NIRI_SOCKET wasn't inherited
             if std::process::Command::new("niri")
@@ -47,9 +50,9 @@ pub fn select_backend(override_kind: Option<CompositorKind>) -> Result<Box<dyn F
                 .map(|o| o.status.success())
                 .unwrap_or(false)
             {
-                Ok(Box::new(crate::niri::NiriBackend))
+                Ok(Some(Box::new(crate::niri::NiriBackend)))
             } else {
-                bail!("could not detect a supported Wayland compositor (NIRI_SOCKET / HYPRLAND_INSTANCE_SIGNATURE / SWAYSOCK not set)")
+                Ok(None)
             }
         }
     }

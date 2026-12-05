@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::sync::{mpsc, watch};
-use tracing::{debug, error, info};
+use tracing::{debug, error, info, warn};
 use velour_common::{paths, ControlRequest, ControlResponse, VelourConfig};
 
 async fn resolve_proxied_pid(reported_pid: u32, app_id: &str) -> u32 {
@@ -57,7 +57,20 @@ pub async fn run_qos_with_shutdown(
     mut external_shutdown: Option<watch::Receiver<bool>>,
 ) -> Result<()> {
     let mut cfg = VelourConfig::load_or_create_default()?;
-    let backend = select_backend(None)?;
+    let Some(backend) = select_backend(None)? else {
+        warn!(
+            "focus-aware QoS backend is not yet supported on this Wayland compositor (supported: niri, Hyprland, Sway); velour-qos will idle"
+        );
+        if dry_run {
+            return Ok(());
+        }
+        if let Some(ref mut ext) = external_shutdown {
+            let _ = ext.changed().await;
+        } else {
+            let _ = tokio::signal::ctrl_c().await;
+        }
+        return Ok(());
+    };
 
     if dry_run {
         info!(backend = backend.name(), ?cfg.qos, "velour-qos dry-run initialized");

@@ -13,13 +13,42 @@ use tokio::sync::watch;
 use tracing::{error, info, warn};
 use velour_common::{paths, VelourConfig};
 
+fn resolve_upstream_socket(proxy_sock: &std::path::Path) -> Result<(String, std::path::PathBuf)> {
+    let runtime_dir = paths::runtime_dir();
+    let proxy_name = paths::proxy_socket_name();
+
+    if let Ok(env_display) = std::env::var("WAYLAND_DISPLAY") {
+        let trimmed = env_display.trim();
+        if !trimmed.is_empty() && trimmed != proxy_name {
+            let candidate = if std::path::Path::new(trimmed).is_absolute() {
+                std::path::PathBuf::from(trimmed)
+            } else {
+                runtime_dir.join(trimmed)
+            };
+            if candidate != proxy_sock {
+                return Ok((trimmed.to_string(), candidate));
+            }
+        }
+    }
+
+    for candidate_name in ["wayland-0", "wayland-1", "wayland-2", "wayland-3"] {
+        let candidate = runtime_dir.join(candidate_name);
+        if candidate != proxy_sock && candidate.exists() {
+            return Ok((candidate_name.to_string(), candidate));
+        }
+    }
+
+    anyhow::bail!(
+        "could not find an upstream Wayland socket in {} (checked WAYLAND_DISPLAY and wayland-0..wayland-3)",
+        runtime_dir.display()
+    )
+}
+
 pub async fn run_proxy(dry_run: bool) -> Result<()> {
     let cfg = VelourConfig::load_or_create_default()?;
     let proxy_sock = paths::proxy_socket_path();
     let ctrl_sock = paths::control_socket_path();
-    let upstream_name =
-        std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".to_string());
-    let upstream_path = paths::runtime_dir().join(&upstream_name);
+    let (_upstream_name, upstream_path) = resolve_upstream_socket(&proxy_sock)?;
     let effective_hz = cfg.scroll.effective_hz();
 
     if dry_run {
@@ -31,13 +60,6 @@ pub async fn run_proxy(dry_run: bool) -> Result<()> {
             "velour-proxy dry-run initialized"
         );
         return Ok(());
-    }
-
-    if upstream_path == proxy_sock {
-        anyhow::bail!(
-            "WAYLAND_DISPLAY ({upstream_name}) points to velour's own proxy socket {}; refusing self-loop",
-            proxy_sock.display()
-        );
     }
 
     if !upstream_path.exists() {

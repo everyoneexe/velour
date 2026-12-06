@@ -21,7 +21,11 @@ impl CompositorKind {
             Self::Sway
         } else if let Ok(desktop) = std::env::var("XDG_CURRENT_DESKTOP") {
             let lower = desktop.to_ascii_lowercase();
-            if lower.split(':').any(|part| part == "kde") || lower.contains("kde") {
+            if lower.split(':').any(|part| part == "hyprland") || lower.contains("hyprland") {
+                Self::Hyprland
+            } else if lower.split(':').any(|part| part == "sway") || lower.contains("sway") {
+                Self::Sway
+            } else if lower.split(':').any(|part| part == "kde") || lower.contains("kde") {
                 Self::Kde
             } else if lower.split(':').any(|part| part == "gnome") || lower.contains("gnome") {
                 Self::Gnome
@@ -151,12 +155,26 @@ fn detect_hyprland_display() -> Option<DisplayMode> {
     if !output.status.success() {
         return None;
     }
-    let arr: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+    parse_hyprland_monitors_json(&output.stdout)
+}
+
+fn parse_hyprland_monitors_json(raw: &[u8]) -> Option<DisplayMode> {
+    let arr: serde_json::Value = serde_json::from_slice(raw).ok()?;
     let list = arr.as_array()?;
     let mon = list
         .iter()
+        .filter(|m| !m.get("disabled").and_then(|v| v.as_bool()).unwrap_or(false))
         .find(|m| m.get("focused").and_then(|v| v.as_bool()) == Some(true))
+        .or_else(|| {
+            list.iter()
+                .find(|m| !m.get("disabled").and_then(|v| v.as_bool()).unwrap_or(false))
+        })
         .or_else(|| list.first())?;
+    let refresh_hz = mon
+        .get("refreshRate")
+        .and_then(|v| v.as_f64())
+        .filter(|hz| (20.0..=1000.0).contains(hz))
+        .unwrap_or(60.0);
     Some(DisplayMode {
         output_name: mon
             .get("name")
@@ -165,10 +183,7 @@ fn detect_hyprland_display() -> Option<DisplayMode> {
             .to_string(),
         width: mon.get("width").and_then(|v| v.as_u64()).unwrap_or(0),
         height: mon.get("height").and_then(|v| v.as_u64()).unwrap_or(0),
-        refresh_hz: mon
-            .get("refreshRate")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(60.0),
+        refresh_hz,
         vrr_enabled: mon.get("vrr").and_then(|v| v.as_bool()).unwrap_or(false),
     })
 }
@@ -398,5 +413,19 @@ mod tests {
         assert_eq!(dm.width, 2560);
         assert_eq!(dm.height, 1440);
         assert!((dm.refresh_hz - 165.0005).abs() < 1e-3);
+    }
+
+    #[test]
+    fn parses_hyprland_monitors_json() {
+        let sample = br#"[
+            {"name":"HDMI-A-1","width":1920,"height":1080,"refreshRate":60.0,"focused":false,"disabled":true,"vrr":false},
+            {"name":"DP-1","width":2560,"height":1440,"refreshRate":143.998,"focused":true,"disabled":false,"vrr":true}
+        ]"#;
+        let dm = parse_hyprland_monitors_json(sample).expect("should parse hyprctl monitors");
+        assert_eq!(dm.output_name, "DP-1");
+        assert_eq!(dm.width, 2560);
+        assert_eq!(dm.height, 1440);
+        assert!((dm.refresh_hz - 143.998).abs() < 1e-3);
+        assert!(dm.vrr_enabled);
     }
 }

@@ -1,5 +1,5 @@
 use crate::backend::{FocusBackend, FocusTarget};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::Deserialize;
 use std::future::Future;
 use std::path::PathBuf;
@@ -33,22 +33,43 @@ pub fn parse_activewindow_json(raw: &[u8]) -> Option<FocusTarget> {
     })
 }
 
-fn hypr_socket2_path() -> Result<PathBuf> {
-    let sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
-        .context("HYPRLAND_INSTANCE_SIGNATURE is not set")?;
+fn resolve_hypr_instance() -> Result<(String, PathBuf)> {
+    if let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
+        && !sig.is_empty()
+    {
+        if let Ok(xdg) = std::env::var("XDG_RUNTIME_DIR")
+            && !xdg.is_empty()
+        {
+            let candidate = PathBuf::from(xdg).join("hypr").join(&sig).join(".socket2.sock");
+            if candidate.exists() {
+                return Ok((sig, candidate));
+            }
+        }
+        return Ok((sig.clone(), PathBuf::from("/tmp/hypr").join(sig).join(".socket2.sock")));
+    }
+
     if let Ok(xdg) = std::env::var("XDG_RUNTIME_DIR")
         && !xdg.is_empty()
     {
-        let candidate = PathBuf::from(xdg).join("hypr").join(&sig).join(".socket2.sock");
-        if candidate.exists() {
-            return Ok(candidate);
+        let hypr_dir = PathBuf::from(xdg).join("hypr");
+        if let Ok(entries) = std::fs::read_dir(&hypr_dir) {
+            for entry in entries.flatten() {
+                let sock = entry.path().join(".socket2.sock");
+                if sock.exists()
+                    && let Some(sig) = entry.file_name().to_str()
+                {
+                    return Ok((sig.to_string(), sock));
+                }
+            }
         }
     }
-    Ok(PathBuf::from("/tmp/hypr").join(sig).join(".socket2.sock"))
+
+    anyhow::bail!("HYPRLAND_INSTANCE_SIGNATURE is not set and no .socket2.sock was found")
 }
 
-async fn query_active_window() -> Option<FocusTarget> {
+async fn query_active_window(sig: &str) -> Option<FocusTarget> {
     let out = Command::new("hyprctl")
+        .env("HYPRLAND_INSTANCE_SIGNATURE", sig)
         .args(["activewindow", "-j"])
         .output()
         .await
@@ -74,7 +95,9 @@ impl FocusBackend for HyprlandBackend {
         Box::pin(async move {
             let mut last_focus: Option<FocusTarget> = None;
 
-            if let Some(initial) = query_active_window().await {
+            if let Ok((sig, _)) = resolve_hypr_instance()
+                && let Some(initial) = query_active_window(&sig).await
+            {
                 last_focus = Some(initial.clone());
                 if tx.send(Some(initial)).await.is_err() {
                     return Ok(());
@@ -86,7 +109,7 @@ impl FocusBackend for HyprlandBackend {
                     return Ok(());
                 }
 
-                let sock_path = hypr_socket2_path()?;
+                let (sig, sock_path) = resolve_hypr_instance()?;
                 let stream = match UnixStream::connect(&sock_path).await {
                     Ok(s) => s,
                     Err(err) => {
@@ -109,8 +132,8 @@ impl FocusBackend for HyprlandBackend {
                         line_res = lines.next_line() => {
                             match line_res {
                                 Ok(Some(line)) => {
-                                    if line.starts_with("activewindow>>") || line.starts_with("activewindowv2>>") {
-                                        let next = query_active_window().await;
+                                    if line.starts_with("activewindowv2>>") {
+                                        let next = query_active_window(&sig).await;
                                         if next != last_focus {
                                             last_focus = next.clone();
                                             if tx.send(next).await.is_err() {

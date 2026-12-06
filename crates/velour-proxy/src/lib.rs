@@ -31,11 +31,20 @@ fn resolve_upstream_socket(proxy_sock: &std::path::Path) -> Result<(String, std:
         }
     }
 
+    let mut first_existing: Option<(String, std::path::PathBuf)> = None;
     for candidate_name in ["wayland-0", "wayland-1", "wayland-2", "wayland-3"] {
         let candidate = runtime_dir.join(candidate_name);
         if candidate != proxy_sock && candidate.exists() {
-            return Ok((candidate_name.to_string(), candidate));
+            if std::os::unix::net::UnixStream::connect(&candidate).is_ok() {
+                return Ok((candidate_name.to_string(), candidate));
+            }
+            if first_existing.is_none() {
+                first_existing = Some((candidate_name.to_string(), candidate));
+            }
         }
+    }
+    if let Some(found) = first_existing {
+        return Ok(found);
     }
 
     anyhow::bail!(
